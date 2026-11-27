@@ -25,6 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Cancel redundant intermediate pushes while a multi-file change is in progress.
+      # A final commit is still tested fully; it is never skipped.
+      - name: Allow closely spaced commits to settle
+        run: sleep 75
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
