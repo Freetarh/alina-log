@@ -160,7 +160,8 @@ function paintSleep(){
    '–'+(s.ended_at?clock(to):"sover")+'</strong><span>'+esc(duration(Math.max(0,to-from)))+(s.ended_at?"":" · I gang")+'</span>'+
    (s.note?'<small>'+esc(s.note)+'</small>':"")+'</div><div class="sleep-history-actions">'+
    (s.ended_at?'<button type="button" class="tiny-btn" data-sleep-edit="'+esc(s.id)+'">Ret</button>'+
-   '<button type="button" class="tiny-btn" data-sleep-delete="'+esc(s.id)+'">Slet</button>':'<span class="sleep-live-pill">Aktiv</span>')+
+   '<button type="button" class="tiny-btn" data-sleep-delete="'+esc(s.id)+'">Slet</button>':
+   '<span class="sleep-live-pill">Aktiv</span><button type="button" class="tiny-btn" data-sleep-delete="'+esc(s.id)+'">Slet fejlstart</button>')+
    '</div></article>';
  }).join(""):'<p class="rhythm-empty">Ingen søvn er registreret endnu.</p>';
 }
@@ -287,7 +288,7 @@ async function saveSleep(e){
    res=await api.client.from("alina_sleep_sessions").insert({...record,family_id:family.id,created_by:user.id}).select("id").single();
   }
   if(res.error)throw res.error;
-  cancelEdit();week=weekStart(day(new Date(from)));selectedDay=day(new Date(from));
+  cancelEdit();
   last=0;await load(true);
   alertMessage("sovn","Søvnperioden er gemt. Den vises også i dagsoversigten.");api.onData?.();
  }catch(error){alertMessage("sovn","Kunne ikke gemme søvn: "+(error?.message||String(error)),true);}
@@ -296,7 +297,7 @@ async function saveSleep(e){
 async function deleteSleep(id){
  if(mutationBusy)return;
  const s=sessions.find(x=>x.id===id);if(!s)return;
- if(!confirm("Slet denne søvnperiode for begge forældre?"))return;
+ if(!confirm("Slet denne søvnperiode for begge forældre?"+(!s.ended_at?" En aktiv timer bliver også stoppet.":"")))return;
  mutationBusy=true;
  try{
   const {family}=ctx();
@@ -341,7 +342,10 @@ function onView(view){
  if(view==="dage"||view==="sovn"){
   if(view==="sovn"){selectedDay=day(new Date());week=weekStart(selectedDay);}
   render();void load(true);
- }else if(view==="hjem"&&!loaded){void load(true);}
+ }else if(view==="hjem"){
+  selectedDay=day(new Date());week=weekStart(selectedDay);
+  void load(true);
+ }
 }
 function refresh(){
  if(activeView==="dage"||activeView==="sovn"){render();void load();}
