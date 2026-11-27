@@ -353,7 +353,14 @@ function refresh(){
 function reset(){
  epoch++;sessions=[];selectedDay=day(new Date());week=weekStart(selectedDay);
  last=0;loading=false;loaded=false;activeView="";editingId=null;mutationBusy=false;
- notices={sovn:"",dage:""};if(api){cancelEdit();paintStatus();}
+ notices={sovn:"",dage:""};
+ if(api){
+  cancelEdit();
+  $("rhythm-week").innerHTML="";$("rhythm-day-detail").innerHTML="";
+  $("sleep-sessions").innerHTML="";$("sleep-day-summary").innerHTML="";
+  $("sleep-notice").textContent="";$("rhythm-notice").textContent="";
+  paintStatus();
+ }
 }
 window.BabyRhythm={init,onView,refresh,reset,tick,summaryForDate,
  reference:{dayStats,weekStart,addDays,duration,awakeWindows}};
