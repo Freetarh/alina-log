@@ -29,6 +29,7 @@ function render(){
  const shoppingCount=groceries.filter(x=>!x.checked).length;
  const dinner=meals.find(m=>m.meal_date===today&&m.meal_slot==="dinner");
  const nextHealth=window.HealthModule?.nextSummary(data?.health||[]);
+ const sleepToday=window.BabyRhythm?.summaryForDate(today);
  const lastFeed=latestFeed(entries),lastWeight=entries.filter(e=>e.kind==="weight"&&Number(e.grams)>0).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
  const recent=entries.filter(e=>Date.parse(e.at)>=Date.now()-86400000&&Date.parse(e.at)<=Date.now());
  const bottleMl=recent.filter(e=>e.kind==="bottle").reduce((s,e)=>s+Number(e.taken||0),0);
@@ -77,7 +78,10 @@ function render(){
   '<div class="home-card-grid">'+
   '<section class="home-mini-card"><div class="home-mini-title">Alina <button type="button" data-home-go="overblik" aria-label="Åbn Alinas log">›</button></div>'+
   '<strong>'+esc(lastMeal)+'</strong><p>Seneste måltid</p><div class="home-mini-foot">'+statLine+'</div>'+
-  (lastWeight?'<div class="home-mini-foot">Seneste vægt: '+Number(lastWeight.grams).toLocaleString("da-DK")+' g</div>':"")+'</section>'+
+  (lastWeight?'<div class="home-mini-foot">Seneste vægt: '+Number(lastWeight.grams).toLocaleString("da-DK")+' g</div>':"")+
+  '<div class="home-mini-foot">☾ Søvn i dag: '+(sleepToday?(sleepToday.sleeps.length?window.BabyRhythm.reference.duration(sleepToday.slept):"Ingen registreringer"):"Henter…")+'</div>'+
+  '<div class="home-mini-foot home-mini-link"><button type="button" data-home-go="dage">Dag for dag ›</button>'+
+  '<button type="button" data-home-go="sovn">Søvn ›</button></div></section>'+
   '<section class="home-mini-card"><div class="home-mini-title">Aftensmad <button type="button" data-home-go="madplan" aria-label="Åbn madplan">›</button></div>'+
   '<strong>'+(haveData?(dinner?esc(dinner.title):"Ikke planlagt"):"Henter…")+'</strong><p>'+esc(weekdays(now))+'</p>'+
   '<div class="home-mini-foot home-mini-link"><button type="button" data-home-go="indkob">Indkøb · '+(haveData?shoppingCount:"…")+' mangler <span aria-hidden="true">›</span></button></div></section>'+
@@ -130,5 +134,5 @@ function init(config){
 function onView(name){if(name==="hjem"){render();void refresh(true);}}
 function update(){if($("view-hjem")?.classList.contains("active")){render();void refresh();}}
 function reset(){epoch++;data=null;last=0;loading=false;status="";if(api)render();}
-window.HomeModule={init,onView,refresh:update,forceRefresh:()=>refresh(true),reset};
+window.HomeModule={init,onView,refresh:update,forceRefresh:()=>refresh(true),redraw:render,reset};
 })();
