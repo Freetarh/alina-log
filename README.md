@@ -7,6 +7,8 @@ Et mobilvenligt, fælles dashboard for Frederik og Batoul med Supabase Auth/RLS.
 | Modul | Hvad er implementeret? |
 |---|---|
 | Alinas log | Flasker, amning/timere, bleer, vejning, mælkeberegner, historik og backup af eksisterende log |
+| Dag for dag | Ugevis dagvælger med opsummering og tidslinje for amning, flaske (ml), bleer, søvn og registreret vågentid. Søvn over midnat fordeles på begge dage |
+| Søvn og vågentid | Fælles start/stop-timer, efterregistrering, rettelse og sletning af søvnperioder. Vågentid beregnes mellem registrerede perioder |
 | Vækst | WHO vægt-for-alder (piger) med percentil og referencekurver; egne grafer for længde og hovedomfang |
 | Alinas sundhedskalender | De danske standardundersøgelser og vaccinationer (5 uger til 12 år), egne sundhedsbesøg, booking, gennemført-status og frivillig tilføjelse til familiekalender |
 | Familiekalender | Månedsvisning med markører for aftaler, valgfri dagagenda, private/fælles aftaler, Google OAuth og separat fælles Google-kalender |
@@ -25,6 +27,7 @@ Et mobilvenligt, fælles dashboard for Frederik og Batoul med Supabase Auth/RLS.
 - `family-dashboard.js` / `family-dashboard.css` – eksisterende kalender og vægtvisning
 - `growth.js` – WHO LMS og længde-/hovedomfangsregistreringer
 - `health.js` / `health.css` – sundhedskalender, officielle milepæle, booking, aftalelink og mobilvisning
+- `baby-rhythm.js` / `baby-rhythm.css` – dagsoversigt med uge-navigation, samlet tidslinje, søvn/vågen timer og manuelt redigerbare perioder
 - `household.js` – supplementer og rengøring
 - `food.js` – indkøb, madplan og opskrifter
 - `home.js` – dags-overblik med genveje til registreringer og kalender
@@ -48,8 +51,23 @@ Appen har et samlet, mobilt tema med original vektorillustration af bier og vild
 - `art/flower-sprig.svg` er diskret baggrundsdekoration, der aldrig opfanger tryk.
 - Varme pastelfarver og farveaccenter bruges til at skelne moduler: kalender blå/lavendel, sundhed salvie, madplan fersken, tilskud honninggul, rengøring lavendel, indkøb mint og Alinas log blå/rosa.
 - Tekst og aktive knapper har kontrast mod lyse overflader; `prefers-reduced-motion` respekteres. Ingen nye trackers, webfont-CDN'er eller eksterne billedressourcer.
-- PWA app shell er version `alina-cloud-shell-v15`, hvor alle illustrationer og stylesheet caches. Ved ældre udseende: luk installeret app, genåbn eller genindlæs i browseren. PWA-ikonet kan afhængigt af Android blive ved med at vise den tidligere PNG, indtil geninstallation.
+- PWA app shell er version `alina-cloud-shell-v16`, hvor alle illustrationer og stylesheet caches. Ved ældre udseende: luk installeret app, genåbn eller genindlæs i browseren. PWA-ikonet kan afhængigt af Android blive ved med at vise den tidligere PNG, indtil geninstallation.
 - `tests/dashboard-smoke.test.cjs` kontrollerer bl.a. indlæsningsrækkefølgen og at theme-artwork er cached. Visuel accept på mobil er stadig nødvendig.
+
+## Dag-for-dag og søvnregistrering
+
+Under **Alina → Dag for dag** vises en uge ad gangen. Hver dagsknap giver samlet antal amninger, ammeminutter, flaskemåltider og samlet indtag i ml, antal våde og/eller afføringsbleer samt den registrerede søvn og udledte vågentid. Nedenunder vises en kronologisk tidslinje med de eksisterende logregistreringer, søvn og dokumenterede vågenintervaller. Gamle flaske-/amme-/ble-registreringer læses direkte fra `alina_entries`; ingen duplikeret historik.
+
+Under **Alina → Søvn** kan begge forældre starte søvn med ét tryk og afslutte med **Vågen nu**. Timeren bruger tidsstempler i Supabase og virker derfor også ved lukket app (men sender ikke push-alarm). Der kan efterregistreres og rettes søvnperioder med dato og klokkeslæt. En forkert aktiv timer kan slettes, så registreringen ikke låses permanent.
+
+- Ny Supabase-tabel: `alina_sleep_sessions`, med familiemedlems-RLS, opretteridentitet og unik aktiv søvnperiode pr. familie. Timerens opdatering kræver, at perioden fortsat er aktiv.
+- Registrerede søvnperioder på tværs af midnat tæller kun de minutter, der faktisk ligger i hver kalenderdag. `dayStats` bruges både på dagsoversigten og forsiden.
+- **Vågentid er udledt, ikke antaget:** Fra en gemt søvns sluttid til næste loggede søvnstart (eller til nu, hvis perioden er kort og ingen ny søvn er startet). Uloggede døgn og pauser over 18 timer opgøres ikke som dokumenteret vågentid. Der bliver ikke regnet `24 timer − søvn`.
+- Gemte søvnregistreringer vises på begge telefoner ved næste indlæsning/opdatering (normalt inden for cirka 20 sekunder, når appen er åben og online). Søvnstart/stop kræver internet. Der er endnu ingen push-notifikationer.
+- Manuelle registreringer valideres: ikke før fødsel, ikke i fremtiden, maksimalt 24 timer, ingen overlap med andre registreringer (kontrolleres i appen). Den unikke aktive timer er desuden beskyttet af databasen.
+- Ændringer i `alina_entries` sker fortsat via de eksisterende amnings-, flaske- og bleformularer. Dagssiden er til visning.
+
+**Manuel test på begge telefoner:** Start søvn på den ene telefon; kontrollér, at den anden viser aktiv timer efter opdatering. Stop fra den anden, kontrollér at perioden ses i dagsoversigten, og at vågentid fra opvågning beregnes. Afprøv efterregistrering før og efter midnat, og at den bliver fordelt på begge datoer. Kontrollér en tidligere dag med amninger og flasker.
 
 ## WHO vægt-for-alder
 
@@ -122,7 +140,7 @@ Automatisk, uden ekstern afhængighed:
 node --test tests/dashboard-smoke.test.cjs
 ```
 
-Testene kontrollerer scripts/assets, unikke IDs, alle routes, WHO-mediantabeller og simulering af modulers rendering. De erstatter ikke en rigtig test med Google OAuth og Supabase-adgang på telefonerne.
+Testene kontrollerer scripts/assets, unikke IDs, alle routes, WHO-mediantabeller, dagsopgørelser (inkl. midnat), udledt vågentid og simulering af modulers rendering. De erstatter ikke en rigtig test med Google OAuth og Supabase-adgang på telefonerne.
 
 ### Næste manuelle accepttest (begge telefoner)
 
