@@ -52,6 +52,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 <link rel="stylesheet" href="./family-dashboard.css">
 <link rel="stylesheet" href="./household.css">
 <link rel="stylesheet" href="./health.css">
+<link rel="stylesheet" href="./baby-rhythm.css">
 <link rel="stylesheet" href="./floral-theme.css">
 </head>
 <body>
@@ -96,6 +97,8 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 </section>
 <section class="view" id="view-overblik" aria-label="Alinas log">
   <div class="inner-links">
+    <button class="btn soft" type="button" data-go="dage">Dag for dag</button>
+    <button class="btn soft" type="button" data-go="sovn">Søvn</button>
     <button class="btn soft" type="button" data-go="registrer">Registrer</button>
     <button class="btn soft" type="button" data-go="beregner">Mælkeberegner</button>
     <button class="btn soft" type="button" data-go="vaegt">Vægtkurve</button>
@@ -231,6 +234,14 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
   <div class="warn"><strong>Vigtigt:</strong> Beregningen er ikke en ordination. Følg den aktuelle plan fra sundhedspersonalet. En fuld amning kan ikke omregnes til ml ud fra varigheden, så oversigten over opmålte ml viser ikke nødvendigvis hele døgnindtaget.</div>
 </section>
 
+<section class="view" id="view-dage" aria-label="Alinas dagsoversigt">
+  <div class="inner-links"><button class="btn soft" type="button" data-go="overblik">‹ Alinas log</button><button class="btn soft" type="button" data-go="sovn">Søvn</button></div>
+  <div id="rhythm-browser"></div>
+</section>
+<section class="view" id="view-sovn" aria-label="Alinas søvn">
+  <div class="inner-links"><button class="btn soft" type="button" data-go="overblik">‹ Alinas log</button><button class="btn soft" type="button" data-go="dage">Dag for dag</button></div>
+  <div id="sleep-module"></div>
+</section>
 <section class="view" id="view-historik" aria-label="Historik">
   <div class="panel">
     <div class="sectionhead"><h2>Historik</h2><span class="subtle small">Kalenderdøgn</span></div>
@@ -452,6 +463,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="./family-dashboard.js"></script>
 <script src="./growth.js"></script>
+<script src="./baby-rhythm.js"></script>
 <script src="./home.js"></script>
 <script src="./health.js"></script>
 <script src="./household.js"></script>
@@ -505,12 +517,13 @@ function validEntry(e){
 }
 function view(view){
  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+view));
- const navGroup=['registrer','beregner','historik','vaegt'].includes(view)?'overblik':['sundhed','tilskud','rengoring','indkob','madplan','indstillinger'].includes(view)?'moduler':view;
+ const navGroup=['registrer','beregner','historik','vaegt','dage','sovn'].includes(view)?'overblik':['sundhed','tilskud','rengoring','indkob','madplan','indstillinger'].includes(view)?'moduler':view;
  $('settings-shortcut').classList.toggle('active',view==='indstillinger');
  document.querySelectorAll('#main-nav button').forEach(el=>{const selected=el.dataset.go===navGroup;el.classList.toggle('active',selected);selected?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current')});
  window.FamilyDashboard?.onView(view);
  window.GrowthModule?.onView(view);
  window.HomeModule?.onView(view);
+ window.BabyRhythm?.onView(view);
  window.HealthModule?.onView(view);
  window.HouseholdModule?.onView(view);
  window.FoodModule?.onView(view);
@@ -521,6 +534,7 @@ function showGate(mode){
  window.FamilyDashboard?.reset();
  window.GrowthModule?.reset();
  window.HomeModule?.reset();
+ window.BabyRhythm?.reset();
  window.HealthModule?.reset();
  window.HouseholdModule?.reset();
  window.FoodModule?.reset();
@@ -658,7 +672,7 @@ async function refreshData(){
     const r=await supabaseClient.from('alina_entries').select('*').eq('family_id',family.id).order('at',{ascending:false}).range(first,first+999);
     if(r.error)throw r.error;collected.push(...r.data);if(r.data.length<1000)break;
   }
-  entries=collected.map(dbToLocal);await refreshTimers();render();window.FamilyDashboard?.refresh();window.HomeModule?.refresh();window.HealthModule?.refresh();window.HouseholdModule?.refresh();window.FoodModule?.refresh();
+  entries=collected.map(dbToLocal);await refreshTimers();render();window.FamilyDashboard?.refresh();window.HomeModule?.refresh();window.BabyRhythm?.refresh();window.HealthModule?.refresh();window.HouseholdModule?.refresh();window.FoodModule?.refresh();
   $('sync-status').textContent='Senest opdateret '+humanClock(new Date());
  }catch(e){$('sync-status').textContent='Kunne ikke synkronisere';warn('Kunne ikke hente fælles data: '+errText(e),'account-notice')}
  finally{refreshing=false}
@@ -782,13 +796,14 @@ async function importJSON(ev){
 }
 window.FamilyDashboard?.init({client:supabaseClient,getState:()=>({user,family,entries,settings}),go:view});
  window.GrowthModule?.init({client:supabaseClient,getState:()=>({user,family,entries,settings}),go:view});
+ window.BabyRhythm?.init({client:supabaseClient,getState:()=>({user,family,entries,settings}),go:view,onData:()=>window.HomeModule?.redraw?.()});
  window.HomeModule?.init({client:supabaseClient,getState:()=>({user,family,entries,settings}),go:view,openEntry:which=>{resetForm();setKind(which);view('registrer');},openEvent:()=>{window.FamilyDashboard?.beginNewEvent();view('kalender');requestAnimationFrame(()=>$('calendar-form').scrollIntoView({behavior:'smooth',block:'start'}));}});
  window.HealthModule?.init({client:supabaseClient,getState:()=>({user,family}),go:view,refreshHome:()=>window.HomeModule?.forceRefresh?.(),refreshCalendar:()=>window.FamilyDashboard?.refresh()});
  window.HouseholdModule?.init({client:supabaseClient,getState:()=>({user,family}),go:view});
  window.FoodModule?.init({client:supabaseClient,getState:()=>({user,family}),go:view});
  window.GoogleCalendarModule?.init({client:supabaseClient,getState:()=>({user,family}),reloadCalendar:()=>window.FamilyDashboard?.refresh()});
 $('history-date').value=localDay(new Date());resetForm();render();showGate('auth');
-setInterval(tickTimers,1000);
+setInterval(()=>{tickTimers();window.BabyRhythm?.tick();},1000);
 document.querySelectorAll('[data-open-timer]').forEach(el=>el.addEventListener('click',()=>{resetForm();setKind(el.dataset.openTimer);view('registrer')}));
 document.querySelectorAll('[data-timer-action]').forEach(el=>el.addEventListener('click',()=>void runTimer(el.dataset.timerAction)));
 if(!supabaseClient)warn('Supabase-klienten blev ikke indlæst. Tjek, at du har internet, og genindlæs siden.');
