@@ -328,6 +328,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #view-madplan .house-recipe:nth-child(even){background:#fff4f7;}
 #view-indstillinger .panel{border-top:3px solid var(--lavender);}
 
+/* New Alina rhythm tabs sit naturally within the floral design. */
+#view-overblik .inner-links [data-go="dage"]{background:#f8eaf4;border-color:#efdce9;color:#8b537b}
+#view-overblik .inner-links [data-go="sovn"]{background:#efecfd;border-color:#e3dcf6;color:#705999}
+#view-dage .rhythm-panel{border-top:4px solid #eaaec5}
+#view-sovn .sleep-panel{border-top:4px solid #b8a8e5}
+#view-sovn .sleep-editor{border-top:3px solid #b8a8e5}
+#view-hjem .home-mini-card:first-child .home-mini-link{display:flex;gap:8px;flex-wrap:wrap}
+#view-hjem .home-mini-card:first-child .home-mini-link button{font-size:.7rem;background:#f8e7f0;border-radius:8px;padding:5px 7px;color:#915676}
+
 /* Navigation is always readable against the colourful theme. */
 .nav {
   z-index:5;
