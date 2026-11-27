@@ -7,8 +7,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const load=p=>fs.readFileSync(path.join(root,p),'utf8');
-const scripts=['family-dashboard.js','google-calendar.js','growth.js','home.js','household.js','food.js','health.js'];
-const assets=['index.html','manifest.webmanifest','sw.js','family-dashboard.css','household.css','health.css','floral-theme.css','art/bee-logo.svg','art/meadow-header.svg','art/flower-sprig.svg','google-setup.html',...scripts];
+const scripts=['family-dashboard.js','google-calendar.js','growth.js','home.js','household.js','food.js','health.js','baby-rhythm.js'];
+const assets=['index.html','manifest.webmanifest','sw.js','family-dashboard.css','household.css','health.css','baby-rhythm.css','floral-theme.css','art/bee-logo.svg','art/meadow-header.svg','art/flower-sprig.svg','google-setup.html',...scripts];
 
 test('all necessary static assets exist and JavaScript parses',()=>{
  for(const file of assets)assert.ok(fs.existsSync(path.join(root,file)),file);
@@ -26,7 +26,7 @@ test('PWA caches every client module and index references all scripts',()=>{
 test('flower and bee theme loads after module CSS and is precached',()=>{
  const html=load('index.html'),sw=load('sw.js'),manifest=JSON.parse(load('manifest.webmanifest'));
  const theme=load('floral-theme.css');
- const cssFiles=['family-dashboard.css','household.css','health.css'];
+ const cssFiles=['family-dashboard.css','household.css','health.css','baby-rhythm.css'];
  assert.ok(html.includes('href="./floral-theme.css"'),'Theme stylesheet linked');
  const i=html.indexOf('href="./floral-theme.css"');
  for(const file of cssFiles)assert.ok(html.indexOf('href="./'+file+'"')<i,file+' loads before theme');
@@ -47,7 +47,7 @@ test('all static HTML IDs are unique and main routes exist',()=>{
  const html=load('index.html');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length,'duplicate HTML IDs');
- for(const view of ['hjem','overblik','vaegt','kalender','moduler','tilskud','rengoring','indkob','madplan','sundhed','indstillinger']){
+ for(const view of ['hjem','overblik','vaegt','kalender','moduler','tilskud','rengoring','indkob','madplan','sundhed','dage','sovn','indstillinger']){
   assert.ok(ids.includes('view-'+view),'missing '+view);
  }
    const settingsPos=html.indexOf('id="view-indstillinger"');
@@ -97,6 +97,66 @@ test('dinner planner has one slot and keeps other historical meals untouched',()
  assert.ok(!code.includes('from("family_meal_plan").delete().neq'),'No deletion of old meal types');
 });
 
+
+
+test('daily summaries split sleep over midnight and use recorded wake gaps only',()=>{
+ const win={};
+ vm.runInNewContext(load('baby-rhythm.js'),{window:win,document:{getElementById:()=>null}});
+ const {dayStats,weekStart,duration}=win.BabyRhythm.reference;
+ const naps=[
+  {id:'s1',started_at:'2026-11-27T23:15:00',ended_at:'2026-11-28T01:15:00'},
+  {id:'s2',started_at:'2026-11-28T03:00:00',ended_at:'2026-11-28T04:00:00'}
+ ];
+ const entries=[
+  {kind:'bottle',at:'2026-11-27T12:00:00',taken:85,milk:'MME'},
+  {kind:'bottle',at:'2026-11-27T15:00:00',taken:40,milk:'Modermælk'},
+  {kind:'breast',at:'2026-11-27T16:00:00',minutes:12,side:'Venstre'},
+  {kind:'diaper',at:'2026-11-27T17:00:00',diaper:'Begge'},
+  {kind:'diaper',at:'2026-11-27T19:00:00',diaper:'Våd'},
+  {kind:'bottle',at:'2026-11-28T08:00:00',taken:95}
+ ];
+ const now=Date.parse('2026-11-28T12:00:00');
+ const d27=dayStats('2026-11-27',entries,naps,now);
+ const d28=dayStats('2026-11-28',entries,naps,now);
+ assert.equal(d27.ml,125);
+ assert.equal(d27.bottles,2);
+ assert.equal(d27.breasts,1);
+ assert.equal(d27.breastMinutes,12);
+ assert.equal(d27.diapers,2);
+ assert.equal(d27.wet,2);
+ assert.equal(d27.dirty,1);
+ assert.equal(d27.slept,45*60000,'Sleep before midnight is charged to the first day');
+ assert.equal(d28.slept,135*60000,'Sleep after midnight and second nap charged to next day');
+ assert.equal(d27.awake,0,'No awake assumption without a previous waking');
+ assert.ok(d28.awake>=105*60000,'Wake between first and second nap is included');
+ assert.equal(dayStats('2026-11-29',[],[],now).awake,0,'Missing sleep logs do not imply a full awake day');
+ assert.equal(weekStart('2026-11-27'),'2026-11-23');
+ assert.equal(duration(125*60000),'2 t 05 min');
+});
+test('daily overview and sleep tracker render from existing log entries',async()=>{
+ const {document,get}=createFakeDOM(load('index.html')),win={};
+ const today=new Date(),iso=today.toISOString();
+ const sleep=[{id:'nap',started_at:new Date(Date.now()-5400000).toISOString(),ended_at:new Date(Date.now()-3900000).toISOString(),note:''}];
+ const cfg={client:{from:table=>new MockQuery(table,{alina_sleep_sessions:sleep})},
+  getState:()=>({family:{id:'fam'},user:{id:'u'},
+   entries:[{kind:'bottle',at:iso,taken:70,milk:'MME'},{kind:'breast',at:iso,minutes:8},{kind:'diaper',at:iso,diaper:'Våd'}]}),
+  go(){}};
+ vm.runInNewContext(load('baby-rhythm.js'),{window:win,document,console,confirm:()=>true});
+ win.BabyRhythm.init(cfg);
+ win.BabyRhythm.onView('dage');
+ for(let i=0;i<25;i++)await Promise.resolve();
+ assert.match(get('rhythm-week').innerHTML,/data-rhythm-day=/);
+ assert.match(get('rhythm-day-detail').innerHTML,/70 ml/);
+ assert.match(get('rhythm-day-detail').innerHTML,/Amning/);
+ assert.match(get('rhythm-day-detail').innerHTML,/Bleer/);
+ assert.match(get('rhythm-day-detail').innerHTML,/Søvn/);
+ win.BabyRhythm.onView('sovn');
+ for(let i=0;i<25;i++)await Promise.resolve();
+ assert.match(get('sleep-sessions').innerHTML,/sleep-history-item/);
+ assert.match(get('sleep-state').innerHTML,/Vågen/);
+ assert.doesNotThrow(()=>win.BabyRhythm.tick());
+ assert.doesNotThrow(()=>win.BabyRhythm.reset());
+});
 
 test('health calendar standard milestones never become invented bookings',()=>{
  const win={};
@@ -152,6 +212,7 @@ test('new household views render from one family without throwing',async()=>{
  const db={
   family_supplements:[{id:'s1',code:'vitamin_d',title:'D-dråber',dose_instructions:'',daily_goal:null,schedule_time:null,active:true},
    {id:'s2',code:'iron',title:'Jern',dose_instructions:'',daily_goal:null,schedule_time:null,active:true}],
+  alina_sleep_sessions:[{id:'nap1',started_at:new Date(Date.now()-5400000).toISOString(),ended_at:new Date(Date.now()-3900000).toISOString(),note:''}],
   family_health_visits:[{id:'h1',milestone_key:null,title:'Neonatal opfølgning',visit_kind:'followup',expected_on:null,booked_start:null,booked_end:null,completed_on:null,notes:''}],family_supplement_doses:[],family_chores:[{id:'c1',title:'Badeværelse',repeat_days:7,due_on:d,responsible:'Begge',completed:false,details:''}],
   family_chore_history:[],family_groceries:[{id:'g1',name:'Mælk',amount:'1 liter',category:'Køl og mejeri',checked:false,created_at:new Date().toISOString()}],
   family_recipes:[{id:'r1',title:'Pasta',servings:2,prep_minutes:20,ingredients:'Pasta\nTomat',instructions:'Kog'}],
@@ -165,10 +226,10 @@ test('new household views render from one family without throwing',async()=>{
   entries:[{kind:'weight',at:new Date().toISOString(),grams:3400},
    {kind:'weight',at:new Date(Date.now()-7*86400000).toISOString(),grams:3200}]
  }),go(route){navigations.push(route);},openEntry(kind){quickActions.push(kind);},openEvent(){newEvents.push('new');}};
- for(const f of ['growth.js','household.js','food.js','home.js','health.js'])vm.runInNewContext(load(f),{window:win,document,console,confirm:()=>true});
- for(const key of ['GrowthModule','HouseholdModule','FoodModule','HomeModule','HealthModule'])assert.doesNotThrow(()=>win[key].init(cfg));
+ for(const f of ['growth.js','household.js','food.js','baby-rhythm.js','home.js','health.js'])vm.runInNewContext(load(f),{window:win,document,console,confirm:()=>true});
+ for(const key of ['GrowthModule','HouseholdModule','FoodModule','HomeModule','HealthModule','BabyRhythm'])assert.doesNotThrow(()=>win[key].init(cfg));
  for(const [module,route] of [['GrowthModule','vaegt'],['HouseholdModule','tilskud'],['HouseholdModule','rengoring'],
-  ['FoodModule','indkob'],['FoodModule','madplan'],['HealthModule','sundhed'],['HomeModule','hjem']])assert.doesNotThrow(()=>win[module].onView(route));
+  ['FoodModule','indkob'],['FoodModule','madplan'],['HealthModule','sundhed'],['HomeModule','hjem'],['BabyRhythm','dage']])assert.doesNotThrow(()=>win[module].onView(route));
  for(let i=0;i<20;i++)await Promise.resolve();
  assert.match(get('weight-plot').innerHTML,/<svg/);
  assert.match(get('supplement-list').innerHTML,/D-dråber/);
@@ -179,6 +240,8 @@ test('new household views render from one family without throwing',async()=>{
  assert.ok(!get('meal-week').innerHTML.includes('Morgenmad')&&!get('meal-week').innerHTML.includes('Frokost'),'Dinner-only view does not show other meals');
  assert.match(get('health-list').innerHTML,/3-måneders vaccination/);
  assert.match(get('health-list').innerHTML,/Neonatal opfølgning/);
+ assert.match(get('rhythm-week').innerHTML,/data-rhythm-day=/);
+ assert.match(get('rhythm-day-detail').innerHTML,/Dagsoversigt/);
  assert.match(get('home-glance').innerHTML,/Dagens overblik/);
  assert.match(get('home-glance').innerHTML,/Amning/);
  assert.match(get('home-glance').innerHTML,/Aftensmad/);
@@ -190,5 +253,5 @@ test('new household views render from one family without throwing',async()=>{
  assert.deepEqual(navigations,['kalender'],'Calendar shortcut opens calendar');
  home.listeners.click({target:{closest(selector){return selector==='[data-home-new-event]'?{}:null;}}});
  assert.deepEqual(newEvents,['new'],'Quick new appointment launches its form');
- for(const key of ['GrowthModule','HouseholdModule','FoodModule','HomeModule'])assert.doesNotThrow(()=>win[key].reset());
+ for(const key of ['GrowthModule','HouseholdModule','FoodModule','HomeModule','BabyRhythm'])assert.doesNotThrow(()=>win[key].reset());
 });
