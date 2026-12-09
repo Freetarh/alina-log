@@ -48,6 +48,19 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 @media(max-width:380px){.timer-grid{gap:7px}.timer-box{padding:10px}.timer-box .btn{font-size:.75rem;padding:9px 7px;min-height:43px}}
 @media(max-width:380px){.shell{padding-left:11px;padding-right:11px}.panel{padding:15px}.item{padding:10px}.item-actions{flex-direction:column}.form-grid{gap:0 8px}.quick{gap:6px}.quick button{font-size:.72rem}}
 @media print{.nav,.quick,.tabs,.btn,.item-actions{display:none!important}.view{display:block!important}.shell{padding:0}.panel{box-shadow:none;page-break-inside:avoid}}
+
+/* High-contrast play: self-contained, no remote assets. */
+#contrast-stage{height:clamp(210px,42vh,360px);height:clamp(210px,42dvh,360px);position:relative;overflow:hidden;background:#fff;border:1px solid #d5d5d5;border-radius:15px;display:grid;place-items:center;isolation:isolate}
+#contrast-motif{width:var(--motif-width,140px);aspect-ratio:1;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;will-change:transform;transition:opacity .25s ease}
+#contrast-motif svg{display:block;width:100%;height:100%}
+.contrast-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.contrast-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.contrast-options .field{margin-bottom:0}
+#contrast-player.contrast-expanded{position:fixed;inset:0;z-index:1000;margin:0;border:0;border-radius:0;padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:white;display:flex;flex-direction:column;overflow:auto}
+#contrast-player.contrast-expanded #contrast-stage{flex:1;min-height:120px;height:auto;border:0}
+#contrast-player.contrast-expanded .contrast-options{display:none}
+#contrast-player.contrast-expanded .contrast-help{display:none}
+body.contrast-lock{overflow:hidden}
 </style>
 <link rel="stylesheet" href="./family-dashboard.css">
 <link rel="stylesheet" href="./household.css">
@@ -99,6 +112,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
   <div class="inner-links">
     <button class="btn soft" type="button" data-go="dage">Dag for dag</button>
     <button class="btn soft" type="button" data-go="sovn">Søvn</button>
+    <button class="btn soft" type="button" data-go="kontrast">Kontrastleg</button>
     <button class="btn soft" type="button" data-go="registrer">Registrer</button>
     <button class="btn soft" type="button" data-go="beregner">Mælkeberegner</button>
     <button class="btn soft" type="button" data-go="vaegt">Vægtkurve</button>
@@ -241,6 +255,28 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 <section class="view" id="view-sovn" aria-label="Alinas søvn">
   <div class="inner-links"><button class="btn soft" type="button" data-go="overblik">‹ Alinas log</button><button class="btn soft" type="button" data-go="dage">Dag for dag</button></div>
   <div id="sleep-module"></div>
+</section>
+
+<section class="view" id="view-kontrast" aria-label="Kontrastleg">
+  <div class="inner-links"><button class="btn soft" type="button" data-go="overblik">‹ Alinas log</button></div>
+  <div class="panel" id="contrast-player">
+    <div class="sectionhead"><h2>Kontrastleg</h2><button class="btn plain" type="button" id="contrast-expand" aria-pressed="false">Fuldskærm</button></div>
+    <div id="contrast-stage" role="img" aria-label="Sort-hvidt kontrastmotiv"><div id="contrast-motif" aria-hidden="true"></div></div>
+    <div class="contrast-controls">
+      <button class="btn primary" type="button" id="contrast-play">Start</button>
+      <button class="btn" type="button" id="contrast-prev" aria-label="Forrige motiv">‹</button>
+      <button class="btn" type="button" id="contrast-next" aria-label="Næste motiv">›</button>
+      <span class="subtle small" id="contrast-count"></span>
+    </div>
+    <div class="contrast-options">
+      <div class="field"><label for="contrast-speed">Hastighed</label><select id="contrast-speed"><option value="16">Meget langsom</option><option value="10" selected>Langsom</option><option value="6">Moderat</option><option value="0">Stillestående</option></select></div>
+      <div class="field"><label for="contrast-size">Motivstørrelse</label><select id="contrast-size"><option value="0.35">Lille</option><option value="0.5" selected>Mellem</option><option value="0.68">Stor</option></select></div>
+      <div class="field"><label for="contrast-mode">Motiver</label><select id="contrast-mode"><option value="all">Alle – automatisk</option><option value="shapes">Mønstre og former</option><option value="figures">Dyr og figurer</option><option value="single">Behold samme motiv</option></select></div>
+      <div class="field"><label for="contrast-time">Automatisk pause</label><select id="contrast-time"><option value="30">30 sekunder</option><option value="60" selected>1 minut</option><option value="120">2 minutter</option></select></div>
+    </div>
+    <p class="fineprint contrast-help">Leg sammen med Alina, når hun er vågen og interesseret. Hold telefonen behageligt foran hende, og stop, hvis hun kigger væk eller bliver urolig. Rigtige kontrastkort og ansigter er gode skærmfrie alternativer.</p>
+    <p class="notice" id="contrast-notice" aria-live="polite"></p>
+  </div>
 </section>
 <section class="view" id="view-historik" aria-label="Historik">
   <div class="panel">
@@ -460,6 +496,107 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
   <button type="button" data-go="moduler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>Mere</button>
 </div></nav>
 
+
+<script>
+(function(){
+'use strict';
+const by=id=>document.getElementById(id);
+const stage=by('contrast-stage'), holder=by('contrast-motif'), player=by('contrast-player'), play=by('contrast-play'), speed=by('contrast-speed'), size=by('contrast-size'), mode=by('contrast-mode'), time=by('contrast-time'), notice=by('contrast-notice'), count=by('contrast-count'), expand=by('contrast-expand');
+const circle=(x,y,r,f='#000')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>';
+const ellipse=(x,y,rx,ry,f='#000')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+f+'"/>';
+const rect=(x,y,w,h,f='#000',rx=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+f+'"/>';
+const path=(d,f='#000')=>'<path d="'+d+'" fill="'+f+'"/>';
+const line=(x1,y1,x2,y2,w=9)=>'<path d="M'+x1+' '+y1+'L'+x2+' '+y2+'" stroke="#000" stroke-width="'+w+'" stroke-linecap="round" fill="none"/>';
+const polygon=(p,f='#000')=>'<polygon points="'+p+'" fill="'+f+'"/>';
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const radial=(n,fn)=>repeat(n,i=>'<g transform="rotate('+(360*i/n)+' 100 100)">'+fn(i)+'</g>');
+const star=(n,r1=88,r2=38)=>polygon(Array.from({length:n*2},(_,i)=>{const a=i*Math.PI/n-Math.PI/2,r=i%2?r2:r1;return (100+Math.cos(a)*r).toFixed(1)+','+(100+Math.sin(a)*r).toFixed(1)}).join(' '));
+const shapes=[],figures=[];
+const add=(a,name,art)=>a.push({name,art});
+for(const n of [2,3,4,5])add(shapes,n+' ringe',repeat(n,i=>circle(100,100,88-i*76/n,i%2?'#fff':'#000'))+circle(100,100,8,n%2?'#fff':'#000'));
+for(const n of [3,4,5,6])add(shapes,n+' lodrette striber',repeat(n,i=>rect(15+i*170/n,15,85/n,170)));
+for(const n of [3,4,5,6])add(shapes,n+' vandrette striber',repeat(n,i=>rect(15,15+i*170/n,170,85/n)));
+for(const n of [3,4,5,6])add(shapes,n+' x '+n+' skakmønster',repeat(n*n,i=>(Math.floor(i/n)+i%n)%2===0?rect(10+(i%n)*180/n,10+Math.floor(i/n)*180/n,180/n,180/n):''));
+for(const n of [3,4,5,6])add(shapes,n+' prikker pr. række',repeat(n*n,i=>circle(20+(i%n)*160/(n-1),20+Math.floor(i/n)*160/(n-1),Math.min(16,54/n))));
+for(const n of [4,5,6,8])add(shapes,n+'-takket stjerne',star(n));
+for(const n of [4,6,8,10])add(shapes,n+' solstråler',circle(100,100,36)+radial(n,()=>rect(91,9,18,40,'#000',6)));
+for(const n of [3,4,5])add(shapes,n+' trekanter',repeat(n,i=>'<g transform="translate('+((i-(n-1)/2)*160/n)+' 0)">'+polygon('100,27 '+(100-65/n)+',173 '+(100+65/n)+',173')+'</g>'));
+for(const n of [3,4,5])add(shapes,n+' diamanter',repeat(n,i=>'<g transform="translate('+((i-(n-1)/2)*160/n)+' 0)">'+polygon('100,25 '+(100+70/n)+',100 100,175 '+(100-70/n)+',100')+'</g>'));
+add(shapes,'Bølger',repeat(4,i=>'<path d="M12 '+(35+i*42)+' Q55 '+(5+i*42)+' 100 '+(35+i*42)+' T188 '+(35+i*42)+'" stroke="#000" stroke-width="14" fill="none" stroke-linecap="round"/>'));
+add(shapes,'Zigzag',repeat(3,i=>'<path d="M12 '+(40+i*52)+' l30 -22 30 22 30 -22 30 22 30 -22 26 22" fill="none" stroke="#000" stroke-width="13" stroke-linejoin="round"/>'));
+add(shapes,'Spiral','<path d="M100 100 C65 65 54 117 85 134 C131 161 164 112 143 73 C111 19 36 42 23 98 C6 169 99 208 163 160" fill="none" stroke="#000" stroke-width="17" stroke-linecap="round"/>');
+add(shapes,'Kryds',rect(78,12,44,176)+rect(12,78,176,44));
+add(shapes,'Diamant',polygon('100,8 192,100 100,192 8,100')+polygon('100,51 149,100 100,149 51,100','#fff'));
+add(shapes,'Kvadrater',rect(12,12,176,176)+rect(40,40,120,120,'#fff')+rect(65,65,70,70));
+const eyes=(x1=76,x2=124,y=91)=>circle(x1,y,8)+circle(x2,y,8);
+const smile='<path d="M73 122 Q100 152 127 122" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round"/>';
+add(figures,'Smilende ansigt',circle(100,100,88)+circle(100,100,76,'#fff')+eyes()+smile);
+add(figures,'Bamse',circle(40,39,30)+circle(160,39,30)+circle(100,105,78)+circle(100,105,65,'#fff')+eyes()+ellipse(100,121,15,10)+smile);
+add(figures,'Kanin',ellipse(68,45,20,43)+ellipse(132,45,20,43)+ellipse(68,42,8,29,'#fff')+ellipse(132,42,8,29,'#fff')+circle(100,121,63)+circle(100,121,51,'#fff')+eyes(80,120,110)+circle(100,130,8));
+add(figures,'Kat',polygon('28,72 29,14 78,43 122,43 171,14 172,72')+ellipse(100,112,81,75)+ellipse(100,114,65,60,'#fff')+eyes(75,125,94)+polygon('89,115 111,115 100,130')+line(15,110,48,116,6)+line(15,139,48,132,6)+line(152,116,185,110,6)+line(152,132,185,139,6));
+add(figures,'Ugle',ellipse(100,108,77,82)+polygon('31,58 28,10 80,44 120,44 172,10 169,58')+circle(67,83,29,'#fff')+circle(133,83,29,'#fff')+circle(67,83,12)+circle(133,83,12)+polygon('88,111 112,111 100,137','#fff')+ellipse(100,155,37,23,'#fff'));
+add(figures,'Fisk',ellipse(93,100,72,48)+polygon('141,100 192,44 192,156')+circle(59,88,10,'#fff')+path('M29 112 Q47 131 68 111','#fff'));
+add(figures,'Sommerfugl',ellipse(53,61,42,48)+ellipse(147,61,42,48)+ellipse(57,139,35,38)+ellipse(143,139,35,38)+ellipse(100,105,12,73)+circle(53,61,17,'#fff')+circle(147,61,17,'#fff')+circle(57,139,12,'#fff')+circle(143,139,12,'#fff')+line(100,42,79,12,6)+line(100,42,121,12,6));
+add(figures,'Bi',ellipse(64,58,39,28)+ellipse(136,58,39,28)+ellipse(100,116,60,74)+rect(47,83,106,14,'#fff')+rect(44,119,112,15,'#fff')+rect(63,155,74,13,'#fff')+circle(100,49,26)+line(90,35,70,12,6)+line(110,35,130,12,6));
+add(figures,'Mariehøne',ellipse(100,111,76,79)+circle(100,37,31)+rect(96,44,8,145,'#fff')+circle(63,89,13,'#fff')+circle(137,89,13,'#fff')+circle(63,143,13,'#fff')+circle(137,143,13,'#fff'));
+add(figures,'Hval',path('M15 104 Q16 50 91 61 Q135 62 146 91 Q158 79 183 65 L177 109 Q165 124 146 122 Q137 168 75 168 Q12 164 15 104Z')+circle(48,100,8,'#fff')+path('M72 48 Q39 24 61 12 Q79 13 83 46 Q94 8 111 19 Q123 35 89 49Z'));
+add(figures,'Elefant',ellipse(94,103,63,52)+ellipse(134,81,43,44)+ellipse(125,87,27,34,'#fff')+rect(47,126,22,55)+rect(104,126,22,55)+path('M156 78 Q184 83 181 130 Q184 155 164 163 Q147 168 144 153 Q163 158 163 128 L154 103Z')+circle(152,75,6));
+add(figures,'Fugl',ellipse(91,115,65,48)+circle(135,64,36)+polygon('162,57 190,69 162,81')+polygon('41,105 7,57 60,82')+ellipse(83,116,32,19,'#fff')+circle(145,57,7,'#fff')+line(84,150,78,180,7)+line(108,150,113,180,7));
+add(figures,'Hjerte',path('M100 180 C79 160 8 115 8 63 C8 11 71 4 100 52 C129 4 192 11 192 63 C192 115 121 160 100 180Z'));
+add(figures,'Måne',circle(100,100,88)+circle(143,67,75,'#fff')+('<g transform="translate(104 4) scale(.43)">'+star(5)+'</g>'));
+add(figures,'Blomst',radial(8,()=>ellipse(100,42,20,36))+circle(100,100,31)+circle(100,100,17,'#fff'));
+add(figures,'Træ',circle(100,57,50)+circle(57,91,40)+circle(143,91,40)+rect(86,100,28,85));
+add(figures,'Hus',polygon('8,90 100,8 192,90')+rect(31,83,138,101)+rect(81,123,38,61,'#fff')+rect(42,99,27,28,'#fff')+rect(131,99,27,28,'#fff'));
+add(figures,'Sejlbåd',polygon('100,10 100,119 18,119')+polygon('110,33 181,119 110,119')+path('M10 132 H190 L163 177 H38Z'));
+add(figures,'Bil',rect(15,91,170,57,'#000',18)+polygon('42,94 65,48 135,48 160,94')+polygon('61,87 75,61 96,61 96,87','#fff')+polygon('105,61 125,61 141,87 105,87','#fff')+circle(52,151,23)+circle(148,151,23)+circle(52,151,10,'#fff')+circle(148,151,10,'#fff'));
+add(figures,'Regnbue',repeat(4,i=>'<path d="M'+(12+i*20)+' 152 A'+(88-i*20)+' '+(88-i*20)+' 0 0 1 '+(188-i*20)+' 152" stroke="#000" stroke-width="10" fill="none"/>'));
+add(figures,'Paraply',path('M10 99 A90 90 0 0 1 190 99 Q167 77 145 99 Q122 77 100 99 Q77 77 55 99 Q32 77 10 99Z')+'<path d="M100 91 V165 Q100 193 125 178" stroke="#000" stroke-width="10" fill="none" stroke-linecap="round"/>');
+add(figures,'Balloner',ellipse(57,65,35,48)+ellipse(143,65,35,48)+ellipse(100,48,32,43)+line(57,111,100,185,5)+line(143,111,100,185,5)+line(100,91,100,185,5));
+const all=shapes.concat(figures);
+let deck=all.slice(),idx=0,frame=0,last=0,elapsed=0,phase=0,stillElapsed=0,playing=false,expanded=false,fadeTimer=0;
+function mix(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function display(fade=false){
+  clearTimeout(fadeTimer);holder.style.opacity='1';
+  const m=deck[idx];if(!m)return;
+  const draw=()=>{holder.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'+m.art+'</svg>';stage.setAttribute('aria-label','Sort-hvidt motiv: '+m.name);count.textContent=(idx+1)+' / '+deck.length+' · '+m.name;holder.style.opacity='1'};
+  if(fade&&playing){holder.style.opacity='0';fadeTimer=setTimeout(draw,250)}else draw();
+}
+function move(){
+ const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+ const s=Math.floor(Math.min(w*Number(size.value),h*.87));holder.style.setProperty('--motif-width',s+'px');
+ const range=Math.max(0,(w-s)/2-10);const x=Number(speed.value)===0?0:Math.sin(phase*Math.PI*2)*range;
+ holder.style.transform='translate(calc(-50% + '+x.toFixed(2)+'px),-50%)';
+}
+function next(delta=1,fade=false){idx=(idx+delta+deck.length)%deck.length;display(fade)}
+function pause(message=''){
+ playing=false;cancelAnimationFrame(frame);frame=0;last=0;clearTimeout(fadeTimer);display();play.textContent='Start';notice.textContent=message;
+}
+function tick(t){
+ if(!playing)return;
+ const dt=last?Math.min((t-last)/1000,.1):0;last=t;elapsed+=dt;
+ if(elapsed>=Number(time.value)){pause('Tid til en lille pause. Start igen, hvis I vil fortsætte.');return}
+ const period=Number(speed.value);
+ if(period>0){phase+=dt/period;if(phase>=1){phase%=1;if(mode.value!=='single')next(1,true)}}
+ else{stillElapsed+=dt;if(stillElapsed>=8){stillElapsed=0;if(mode.value!=='single')next(1,true)}}
+ move();frame=requestAnimationFrame(tick);
+}
+function start(){if(playing){pause();return}elapsed=0;last=0;stillElapsed=0;playing=true;notice.textContent='';play.textContent='Pause';frame=requestAnimationFrame(tick)}
+function fullscreen(on){expanded=on;player.classList.toggle('contrast-expanded',on);document.body.classList.toggle('contrast-lock',on);expand.setAttribute('aria-pressed',String(on));expand.textContent=on?'Luk fuldskærm':'Fuldskærm';requestAnimationFrame(move)}
+function changeDeck(){if(mode.value==='single')return;deck=mix(mode.value==='shapes'?shapes:mode.value==='figures'?figures:all);idx=0;display()}
+play.addEventListener('click',start);
+by('contrast-prev').addEventListener('click',()=>next(-1));
+by('contrast-next').addEventListener('click',()=>next(1));
+speed.addEventListener('change',()=>{stillElapsed=0;move()});size.addEventListener('change',move);mode.addEventListener('change',changeDeck);
+expand.addEventListener('click',()=>fullscreen(!expanded));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded)fullscreen(false)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+window.addEventListener('resize',move);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(move).observe(stage);
+function reset(){pause();if(expanded)fullscreen(false)}
+window.ContrastPlay={onView(v){if(v==='kontrast'){requestAnimationFrame(move)}else reset()},reset};
+display();
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="./family-dashboard.js"></script>
 <script src="./growth.js"></script>
@@ -517,13 +654,14 @@ function validEntry(e){
 }
 function view(view){
  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+view));
- const navGroup=['registrer','beregner','historik','vaegt','dage','sovn'].includes(view)?'overblik':['sundhed','tilskud','rengoring','indkob','madplan','indstillinger'].includes(view)?'moduler':view;
+ const navGroup=['registrer','beregner','historik','vaegt','dage','sovn','kontrast'].includes(view)?'overblik':['sundhed','tilskud','rengoring','indkob','madplan','indstillinger'].includes(view)?'moduler':view;
  $('settings-shortcut').classList.toggle('active',view==='indstillinger');
  document.querySelectorAll('#main-nav button').forEach(el=>{const selected=el.dataset.go===navGroup;el.classList.toggle('active',selected);selected?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current')});
  window.FamilyDashboard?.onView(view);
  window.GrowthModule?.onView(view);
  window.HomeModule?.onView(view);
  window.BabyRhythm?.onView(view);
+ window.ContrastPlay?.onView(view);
  window.HealthModule?.onView(view);
  window.HouseholdModule?.onView(view);
  window.FoodModule?.onView(view);
@@ -535,6 +673,7 @@ function showGate(mode){
  window.GrowthModule?.reset();
  window.HomeModule?.reset();
  window.BabyRhythm?.reset();
+ window.ContrastPlay?.reset();
  window.HealthModule?.reset();
  window.HouseholdModule?.reset();
  window.FoodModule?.reset();
