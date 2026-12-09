@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#fff"><title>Kontrastleg – TV</title><link rel="stylesheet" href="./contrast-player.css"></head>
+<body class="contrast-tv">
+<div class="contrast-player panel" id="contrast-player">
+  <div id="contrast-stage" role="img" aria-label="Sort-hvidt kontrastmotiv"><div id="contrast-motif" aria-hidden="true"></div></div>
+  <div class="contrast-hud" id="contrast-hud">
+    <div class="contrast-toolbar">
+      <button type="button" class="contrast-primary" id="contrast-play">Start</button>
+      <button type="button" id="contrast-prev" aria-label="Forrige motiv">‹</button>
+      <button type="button" id="contrast-next" aria-label="Næste motiv">›</button>
+      <button type="button" id="contrast-settings" aria-expanded="true" aria-controls="contrast-options">Indstillinger</button>
+      <button type="button" id="contrast-expand" aria-pressed="false">Fuldskærm</button>
+    </div>
+    <div class="contrast-status"><span id="contrast-count"></span><span id="contrast-clock"></span></div>
+    <div id="contrast-options" class="contrast-options">
+      <div class="contrast-directions"><span>Retning</span><div class="contrast-direction-row" role="group" aria-label="Bevægelsesretning">
+        <button type="button" data-contrast-dir="right" aria-label="Venstre mod højre" aria-pressed="true">→</button>
+        <button type="button" data-contrast-dir="left" aria-label="Højre mod venstre" aria-pressed="false">←</button>
+        <button type="button" data-contrast-dir="down" aria-label="Oppefra og ned" aria-pressed="false">↓</button>
+        <button type="button" data-contrast-dir="up" aria-label="Nedefra og op" aria-pressed="false">↑</button>
+      </div></div>
+      <label class="contrast-field" for="contrast-speed">Hastighed<select id="contrast-speed"><option value="24">Meget langsom</option><option value="14" selected>Langsom</option><option value="8">Moderat</option><option value="0">Stillestående</option></select></label>
+      <label class="contrast-field" for="contrast-size">Motivstørrelse<select id="contrast-size"><option value="0.27">Lille</option><option value="0.43" selected>Mellem</option><option value="0.65">Stor</option></select></label>
+      <label class="contrast-field" for="contrast-mode">Motiver<select id="contrast-mode"><option value="all" selected>Alle – blandet</option><option value="shapes">Mønstre og former</option><option value="figures">Dyr og figurer</option><option value="single">Behold samme motiv</option></select></label>
+      <label class="contrast-field" for="contrast-time">Automatisk pause<select id="contrast-time"><option value="30">30 sekunder</option><option value="60" selected>1 minut</option><option value="120">2 minutter</option></select></label>
+    </div>
+    <p id="contrast-notice" class="contrast-notice" aria-live="polite"></p>
+  </div>
+  <button type="button" id="contrast-reveal" class="contrast-reveal" aria-label="Vis afspillerens betjening">Vis betjening</button>
+</div><script src="./contrast-player.js"></script></body></html>
