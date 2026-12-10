@@ -4,6 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fff4e4">
+<script>
+(function(){
+  var root=document.documentElement,key='alina-display-theme';
+  function apply(night){root.setAttribute('data-theme',night?'night':'day');var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',night?'#19171e':'#fff4e4');var toggle=document.getElementById('night-theme-toggle');if(toggle)toggle.checked=night;}
+  var night=false;try{night=localStorage.getItem(key)==='night';}catch(e){}
+  apply(night);
+  document.addEventListener('DOMContentLoaded',function(){
+    var toggle=document.getElementById('night-theme-toggle');if(!toggle)return;
+    toggle.checked=root.getAttribute('data-theme')==='night';
+    toggle.addEventListener('change',function(){apply(toggle.checked);try{localStorage.setItem(key,toggle.checked?'night':'day');}catch(e){}});
+  });
+  window.addEventListener('storage',function(e){if(e.key===key)apply(e.newValue==='night');});
+})();
+</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="./art/bee-logo.svg">
 <link rel="icon" type="image/png" href="./icon-192.png">
@@ -56,6 +70,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 <link rel="stylesheet" href="./baby-rhythm.css">
 <link rel="stylesheet" href="./floral-theme.css">
 <link rel="stylesheet" href="./contrast-player.css">
+<link rel="stylesheet" href="./night-theme.css">
 </head>
 <body>
 <div class="shell">
@@ -472,6 +487,15 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:19px 12px;l
 <section class="view" id="view-indstillinger" aria-label="Konto og indstillinger">
   <div class="inner-links"><button type="button" class="btn soft" data-go="moduler">‹ Flere moduler</button></div>
   <div class="panel settings-intro"><h2>Indstillinger</h2><p class="subtle small">Din konto og adgang til familiens fælles data.</p></div>
+  <div class="panel settings-appearance">
+    <h2>Udseende</h2>
+    <label class="theme-switch-row" for="night-theme-toggle">
+      <span class="theme-switch-copy"><strong>Nattema</strong><span class="subtle small">Mørke farver til natamning og registrering om natten.</span></span>
+      <input id="night-theme-toggle" class="theme-switch-input" type="checkbox" role="switch">
+      <span class="theme-switch-track" aria-hidden="true"></span>
+    </label>
+    <p class="fineprint tight">Dit valg gemmes på denne enhed.</p>
+  </div>
   <div id="cloud-account" class="panel settings-account">
     <h2>Min konto</h2>
     <div class="settings-account-line"><span class="subtle small">Logget ind som</span><strong id="user-email"></strong></div>
